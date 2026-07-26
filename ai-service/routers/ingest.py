@@ -1,7 +1,6 @@
 from http.client import HTTPException
 
 from fastapi import APIRouter,UploadFile,File,Form, HTTPException
-from pip._internal.cli import status_codes
 
 from models.schemas import IngestResponse,DeleteRequest,DeleteResponse
 from rag.chain import ingestion , remove_document
