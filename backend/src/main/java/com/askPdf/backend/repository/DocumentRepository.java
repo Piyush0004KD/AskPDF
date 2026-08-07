@@ -10,4 +10,5 @@ import java.util.Optional;
 public interface DocumentRepository extends JpaRepository<Document,String> {
 
     List<Document> findByUploadedBy(User uploadedBy);
+    Optional<Document> findByIdAndUploadedBy(String documentId, User user);
 }

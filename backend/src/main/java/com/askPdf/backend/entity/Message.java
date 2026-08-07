@@ -32,6 +32,6 @@ public class Message {
     @Column(columnDefinition = "TEXT")
     private String content;
 
-    private LocalDateTime createdAt;
+    private LocalDateTime sentAt;
 
 }

@@ -1,6 +1,5 @@
-package com.askPdf.backend.security.jwt;
+package com.askPdf.backend.jwt;
 
-import com.askPdf.backend.jwt.JwtService;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;

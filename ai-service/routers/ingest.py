@@ -1,9 +1,11 @@
-from http.client import HTTPException
+import traceback
+
 
 from fastapi import APIRouter,UploadFile,File,Form, HTTPException
 
 from models.schemas import IngestResponse,DeleteRequest,DeleteResponse
 from rag.chain import ingestion , remove_document
+
 
 router = APIRouter()
 
@@ -36,9 +38,12 @@ async def ingest_document(
                               status="success")
 
     except Exception as e:
+        traceback.print_exc()      # <-- add this
+        print(e)                   # <-- add this
+
         raise HTTPException(
-            status_code=500,
-            detail=str(e)
+          status_code=500,
+          detail=str(e)
         )
 
 @router.delete("/delete", response_model=DeleteResponse)

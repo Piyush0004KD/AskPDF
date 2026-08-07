@@ -9,4 +9,5 @@ import java.util.Optional;
 
 public interface MessageRepository extends JpaRepository<Message,String> {
     List<Message> findByConversation(Conversation conversation);
+    Optional<Message> findByIdAndConversation(String id, Conversation conversation);
 }

@@ -1,8 +1,8 @@
-from typing import cast
-from openai import OpenAI
-from openai.types.chat import ChatCompletion
 
-from config import OPENAI_API_KEY
+from google import genai
+
+
+from config import GEMINI_API_KEY
 from rag.loader import load
 from rag.splitter import split
 from rag.embedding import embed
@@ -10,16 +10,17 @@ from rag.vector_space import save_chunks, delete_chunks
 from rag.retriever import retrieve
 from rag.prompt import build_prompt
 
-client = OpenAI(api_key=OPENAI_API_KEY)
+client = genai.Client(api_key=GEMINI_API_KEY)
 
 
 def ingestion(file_bytes:bytes,filename:str,document_id:str,username:str) :
 
     text = load(file_bytes,filename)
+    print(f"Filename={filename}, Length={len(text)}, Text={repr(text[:300])}")
     chunks = split(text)
 
-    for i,chunks in enumerate(chunks):
-        save_chunks(document_id,username,chunks,embed(chunks),i)
+    for i,chunk in enumerate(chunks):
+        save_chunks(document_id,username,chunk,embed(chunk),i)
 
     return len(chunks)
 
@@ -30,23 +31,16 @@ def ask(question:str , username:str) -> str:
         return "I don't have that information in my documents."
 
     prompt = build_prompt(chunks,question)
+    print("Using model: gemini-3.6-flash")
+    response = client.models.generate_content(
+       model="gemini-3.6-flash",
+       contents=prompt
+    )
 
-    response = cast( ChatCompletion , client.chat.completions.create(
-        model="gpt-4o",
-        messages=[
-            {"role": "system", "content": "You are a helpful assistant."},
-            {"role": "user", "content": prompt}
-        ],
-        max_tokens=1000,
-        temperature=0,
-        stream=False
-        ))
+    if not response.text:
+       return "We dont have answer"
 
-    if not response:
-        return "We dont have answer"
-
-    return response.choices[0].message.content or "no answer generated"
-
+    return response.text
 
 def remove_document(document_id: str, username: str):
     delete_chunks(document_id, username)

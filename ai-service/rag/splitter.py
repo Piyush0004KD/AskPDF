@@ -3,7 +3,7 @@ MIN_CHUNK_LENGTH = 50
 
 def split(text:str)-> list[str]:
 
-    if not text or text.strip():
+    if not text or not text.strip():
         raise ValueError("Cannot split empty text")
 
     splitter = RecursiveCharacterTextSplitter(

@@ -1,0 +1,18 @@
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# Python
+ai-service/.venv/
+ai-service/__pycache__/
+ai-service/.env
+*.pyc
+
+# Spring Boot
+backend/target/
+backend/.env
+
+
+# OS files
+.DS_Store
+Thumbs.db
