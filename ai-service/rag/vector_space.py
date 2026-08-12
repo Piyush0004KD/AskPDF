@@ -28,31 +28,46 @@ def save_chunks(document_id: str, username: str, content: str,
         conn.close()
 
 
-def search_chunks(question_embedding: list[float],
-                  username: str, top_k: int = 5) -> list[str]:
+def search_chunks(
+        question_embedding: list[float],
+        username: str,
+        document_id: str,
+        top_k: int = 5
+) -> list[str]:
+
     if not question_embedding:
         raise ValueError("Embedding cannot be empty")
+
     if not username or not username.strip():
         raise ValueError("Username is required")
 
+    if not document_id or not document_id.strip():
+        raise ValueError("Document ID is required")
+
     conn = connect()
+
     try:
         cursor = conn.cursor()
+
         cursor.execute("""
-            SELECT content
-            FROM document_chunks
-            WHERE username = %s
-            ORDER BY embedding <=> %s::vector
-            LIMIT %s
-        """, (username, question_embedding, top_k))
+                       SELECT content
+                       FROM document_chunks
+                       WHERE username = %s
+                         AND document_id = %s
+                       ORDER BY embedding <=> %s::vector
+                       LIMIT %s
+                       """, (username, document_id, question_embedding, top_k))
+
         results = cursor.fetchall()
         cursor.close()
+
         return [row[0] for row in results]
+
     except Exception as e:
         raise RuntimeError(f"Search failed: {e}")
+
     finally:
         conn.close()
-
 
 def delete_chunks(document_id: str, username: str):
     if not document_id or not username:

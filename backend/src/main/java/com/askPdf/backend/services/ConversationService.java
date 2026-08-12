@@ -5,6 +5,7 @@ import com.askPdf.backend.entity.Conversation;
 import com.askPdf.backend.entity.Document;
 import com.askPdf.backend.entity.Message;
 import com.askPdf.backend.entity.User;
+import com.askPdf.backend.exception.ResourceNotFoundException;
 import com.askPdf.backend.mapper.ConversationMapper;
 import com.askPdf.backend.repository.ConversationRepository;
 import com.askPdf.backend.repository.DocumentRepository;
@@ -30,7 +31,7 @@ public class ConversationService {
     public ConversationResponse createConversation(User user , String documentId){
 
         if(documentRepository.findByIdAndUploadedBy(documentId,user).isEmpty()){
-            throw new RuntimeException("Document not found or doesn't belong to you");
+            throw new ResourceNotFoundException("Document not found or doesn't belong to you");
         }
 
         Document document = documentRepository.findByIdAndUploadedBy(documentId,user).orElseThrow(()-> new RuntimeException("No document exist"));
@@ -56,7 +57,7 @@ public class ConversationService {
                 .map(conversation -> conversationmapper.toResponse(
                         conversation,
                         documentRepository.findById(conversation.getDocumentId())
-                                .orElseThrow(() -> new RuntimeException("Document not found"))
+                                .orElseThrow(() -> new ResourceNotFoundException("Document not found"))
                                 .getFileName(),
                         messageRepository.findByConversation(conversation).size()
                 ))
@@ -66,9 +67,9 @@ public class ConversationService {
     public ConversationResponse getConversation(String conversationId,User user){
 
         Conversation conversation = conversationRepository.findByIdAndUser(conversationId,user)
-                .orElseThrow(()-> new RuntimeException("Document not found or doesn't belong to you"));
+                .orElseThrow(()-> new ResourceNotFoundException("Document not found or doesn't belong to you"));
 
-       return conversationmapper.toResponse(conversation, documentRepository.findByIdAndUploadedBy(conversation.getDocumentId(),user).orElseThrow(()->new RuntimeException("No such document")).getFileName() ,messageRepository.findByConversation(conversation).size());
+       return conversationmapper.toResponse(conversation, documentRepository.findByIdAndUploadedBy(conversation.getDocumentId(),user).orElseThrow(()->new ResourceNotFoundException("No such document")).getFileName() ,messageRepository.findByConversation(conversation).size());
     }
 
     public void deleteConversation(String conversationId , User user){
@@ -76,7 +77,7 @@ public class ConversationService {
 
         Conversation conversation = conversationRepository.findByIdAndUser(conversationId,user).orElseThrow(()->new RuntimeException("No conversation found"));
         conversationmapper.toResponse(conversation,
-                documentRepository.findById(conversation.getDocumentId()).orElseThrow(()-> new RuntimeException("No such document uploaded")).getFileName(),
+                documentRepository.findById(conversation.getDocumentId()).orElseThrow(()-> new ResourceNotFoundException("No such document uploaded")).getFileName(),
                 messageRepository.findByConversation(conversation).size());
 
 

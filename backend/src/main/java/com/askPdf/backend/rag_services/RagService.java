@@ -1,6 +1,7 @@
 package com.askPdf.backend.rag_services;
 
 
+import com.askPdf.backend.exception.RagServiceException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.http.HttpEntity;
@@ -46,7 +47,7 @@ public class RagService {
             );
 
         } catch (Exception e) {
-            System.err.println("RAG ingest failed: "+ e.getMessage());
+            throw new RagServiceException("Failed to process the document",e);
         }
     }
 
@@ -54,7 +55,7 @@ public class RagService {
 
         try{
             Map<String,String> json = new HashMap<>();
-            json.put("documentId",documentId);
+            json.put("document_id",documentId);
             json.put("question",question);
             json.put("username",username);
 
@@ -68,8 +69,7 @@ public class RagService {
 
             return response !=null ? response.get("answer") : "No response";
         } catch (RuntimeException e) {
-            System.err.println("Rag Ask failed :"+ e.getMessage());
-            return "Error getting message";
+            throw new RagServiceException("Rag returned an empty answer",e);
         }
 
 
@@ -81,14 +81,18 @@ public class RagService {
             body.put("document_id", documentId);
             body.put("username", username);
 
+            HttpEntity<Map<String, String>> request =
+                    new HttpEntity<>(body);
 
-            restTemplate.postForObject(
+            restTemplate.exchange(
                     RAG_BASE_URL + "/rag/delete",
-                    body,
+                    org.springframework.http.HttpMethod.DELETE,
+                    request,
                     String.class
             );
+
         } catch (Exception e) {
-            System.err.println("RAG delete failed: " + e.getMessage());
+            throw new RagServiceException("Failed to delete",e);
         }
     }
 

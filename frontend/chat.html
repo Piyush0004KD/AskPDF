@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>AskPDF — Chat</title>
+
+  <link rel="stylesheet" href="styles.css">
+
+  <style>
+    /* =========================
+       CHAT PAGE LAYOUT
+       ========================= */
+
+    html,
+    body {
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    body {
+      min-height: 100vh;
+    }
+
+    .chat-shell {
+      height: 100vh;
+      max-height: 100vh;
+      box-sizing: border-box;
+
+      display: flex;
+      flex-direction: column;
+
+      overflow: hidden;
+
+      position: relative;
+      z-index: 2;
+    }
+
+    .chat-bar {
+      flex-shrink: 0;
+    }
+
+    .chat-card {
+      flex: 1;
+      min-height: 0;
+
+      display: flex;
+      flex-direction: column;
+
+      overflow: hidden;
+    }
+
+    /* ONLY THE MESSAGE AREA SCROLLS */
+    .messages {
+      flex: 1;
+      min-height: 0;
+
+      overflow-y: auto;
+      overflow-x: hidden;
+
+      scroll-behavior: smooth;
+      overscroll-behavior: contain;
+    }
+
+    .chat-error {
+      flex-shrink: 0;
+    }
+
+    .composer {
+      flex-shrink: 0;
+    }
+
+    /* Custom scrollbar */
+    .messages::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    .messages::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    .messages::-webkit-scrollbar-thumb {
+      background: rgba(180, 100, 255, 0.35);
+      border-radius: 10px;
+    }
+
+    .messages::-webkit-scrollbar-thumb:hover {
+      background: rgba(180, 100, 255, 0.55);
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="app-bg">
+  <div class="planet"></div>
+
+  <div class="shooting s1"></div>
+  <div class="shooting s2"></div>
+  <div class="shooting s3"></div>
+
+  <div class="mountains"></div>
+  <div class="mountains two"></div>
+</div>
+
+
+<main class="chat-shell">
+
+  <!-- =========================
+       HEADER
+       ========================= -->
+
+  <header class="chat-bar">
+
+    <button
+            class="back"
+            id="backBtn"
+            type="button"
+    >
+      ← Dashboard
+    </button>
+
+    <div class="chat-heading">
+      <h1 id="title">Conversation</h1>
+
+      <p id="meta">
+        Ask questions about your document.
+      </p>
+    </div>
+
+    <button
+            class="icon-btn"
+            id="logoutBtn"
+            type="button"
+    >
+      Logout
+    </button>
+
+  </header>
+
+
+  <!-- =========================
+       CHAT CONTAINER
+       ========================= -->
+
+  <section class="panel chat-card">
+
+    <!-- =========================
+         MESSAGES
+         ONLY THIS AREA SCROLLS
+         ========================= -->
+
+    <div
+            class="messages"
+            id="messages"
+    >
+      <div class="empty">
+        <div>
+          <strong>
+            Loading conversation...
+          </strong>
+
+          <span>
+                        Please wait.
+                    </span>
+        </div>
+      </div>
+    </div>
+
+
+    <!-- =========================
+         ERROR
+         ========================= -->
+
+    <div
+            class="chat-error"
+            id="chatError"
+    ></div>
+
+
+    <!-- =========================
+         MESSAGE COMPOSER
+         ========================= -->
+
+    <form
+            class="composer"
+            id="composer"
+    >
+
+            <textarea
+                    id="input"
+                    rows="1"
+                    maxlength="5000"
+                    placeholder="Ask something about your document..."
+                    autocomplete="off"
+            ></textarea>
+
+      <button
+              class="primary send"
+              id="sendBtn"
+              type="submit"
+      >
+        SEND
+      </button>
+
+    </form>
+
+  </section>
+
+</main>
+
+
+<script src="config.js"></script>
+<script src="api.js"></script>
+
+<script>
+
+  /* =========================
+     AUTH
+     ========================= */
+
+  AskPdfAPI.requireAuth();
+
+
+  /* =========================
+     GET CONVERSATION ID
+     ========================= */
+
+  const params =
+          new URLSearchParams(location.search);
+
+  const conversationId =
+          params.get("conversationId");
+
+  if (!conversationId) {
+    location.href = "dashboard.html";
+  }
+
+
+  /* =========================
+     ELEMENT REFERENCES
+     ========================= */
+
+  const list =
+          document.getElementById("messages");
+
+  const input =
+          document.getElementById("input");
+
+  const form =
+          document.getElementById("composer");
+
+  const send =
+          document.getElementById("sendBtn");
+
+  const errorBox =
+          document.getElementById("chatError");
+
+
+  /* =========================
+     NAVIGATION
+     ========================= */
+
+  document
+          .getElementById("backBtn")
+          .addEventListener(
+                  "click",
+                  () => {
+                    location.href = "dashboard.html";
+                  }
+          );
+
+
+  document
+          .getElementById("logoutBtn")
+          .addEventListener(
+                  "click",
+                  AskPdfAPI.logout
+          );
+
+
+  /* =========================
+     HTML ESCAPING
+     ========================= */
+
+  function esc(value) {
+
+    const div =
+            document.createElement("div");
+
+    div.textContent =
+            value ?? "";
+
+    return div.innerHTML;
+  }
+
+
+  /* =========================
+     TIME FORMAT
+     ========================= */
+
+  function fmt(value) {
+
+    if (!value) {
+      return "";
+    }
+
+    const date =
+            new Date(value);
+
+    if (Number.isNaN(date.getTime())) {
+      return "";
+    }
+
+    return date.toLocaleTimeString(
+            [],
+            {
+              hour: "numeric",
+              minute: "2-digit"
+            }
+    );
+  }
+
+
+  /* =========================
+     INLINE MARKDOWN
+     ========================= */
+
+  function inlineMarkdown(text) {
+
+    let x = esc(text);
+
+
+    // Inline code
+    x = x.replace(
+            /`([^`]+)`/g,
+            "<code>$1</code>"
+    );
+
+
+    // Bold
+    x = x.replace(
+            /\*\*([^*]+)\*\*/g,
+            "<strong>$1</strong>"
+    );
+
+
+    // Bold with underscores
+    x = x.replace(
+            /__([^_]+)__/g,
+            "<strong>$1</strong>"
+    );
+
+
+    // Italic
+    x = x.replace(
+            /(^|[^\*])\*([^*\n]+)\*(?!\*)/g,
+            "$1<em>$2</em>"
+    );
+
+
+    // Strikethrough
+    x = x.replace(
+            /~~([^~]+)~~/g,
+            "<del>$1</del>"
+    );
+
+
+    return x;
+  }
+
+
+  /* =========================
+     MARKDOWN RENDERER
+     ========================= */
+
+  function renderMarkdown(text) {
+
+    const lines =
+            String(text ?? "")
+                    .replace(/\r/g, "")
+                    .split("\n");
+
+    const output = [];
+
+    let index = 0;
+
+    let inCodeBlock = false;
+
+    let codeLines = [];
+
+
+    while (index < lines.length) {
+
+      const line =
+              lines[index];
+
+
+      /* CODE BLOCK */
+
+      if (/^```/.test(line)) {
+
+        if (!inCodeBlock) {
+
+          inCodeBlock = true;
+          codeLines = [];
+
+        } else {
+
+          output.push(
+                  `<pre><code>${esc(
+                          codeLines.join("\n")
+                  )}</code></pre>`
+          );
+
+          inCodeBlock = false;
+        }
+
+        index++;
+
+        continue;
+      }
+
+
+      if (inCodeBlock) {
+
+        codeLines.push(line);
+
+        index++;
+
+        continue;
+      }
+
+
+      /* H3 */
+
+      if (/^###\s+/.test(line)) {
+
+        output.push(
+                `<h3>${inlineMarkdown(
+                        line.replace(/^###\s+/, "")
+                )}</h3>`
+        );
+
+        index++;
+
+        continue;
+      }
+
+
+      /* H2 */
+
+      if (/^##\s+/.test(line)) {
+
+        output.push(
+                `<h2>${inlineMarkdown(
+                        line.replace(/^##\s+/, "")
+                )}</h2>`
+        );
+
+        index++;
+
+        continue;
+      }
+
+
+      /* H1 */
+
+      if (/^#\s+/.test(line)) {
+
+        output.push(
+                `<h1>${inlineMarkdown(
+                        line.replace(/^#\s+/, "")
+                )}</h1>`
+        );
+
+        index++;
+
+        continue;
+      }
+
+
+      /* BULLET LIST */
+
+      if (/^\s*[-*]\s+/.test(line)) {
+
+        const items = [];
+
+        while (
+                index < lines.length &&
+                /^\s*[-*]\s+/.test(lines[index])
+                ) {
+
+          items.push(
+                  `<li>${inlineMarkdown(
+                          lines[index].replace(
+                                  /^\s*[-*]\s+/,
+                                  ""
+                          )
+                  )}</li>`
+          );
+
+          index++;
+        }
+
+        output.push(
+                `<ul>${items.join("")}</ul>`
+        );
+
+        continue;
+      }
+
+
+      /* NUMBERED LIST */
+
+      if (/^\s*\d+[.)]\s+/.test(line)) {
+
+        const items = [];
+
+        while (
+                index < lines.length &&
+                /^\s*\d+[.)]\s+/.test(lines[index])
+                ) {
+
+          items.push(
+                  `<li>${inlineMarkdown(
+                          lines[index].replace(
+                                  /^\s*\d+[.)]\s+/,
+                                  ""
+                          )
+                  )}</li>`
+          );
+
+          index++;
+        }
+
+        output.push(
+                `<ol>${items.join("")}</ol>`
+        );
+
+        continue;
+      }
+
+
+      /* BLOCKQUOTE */
+
+      if (/^\s*>\s?/.test(line)) {
+
+        output.push(
+                `<blockquote>${inlineMarkdown(
+                        line.replace(
+                                /^\s*>\s?/,
+                                ""
+                        )
+                )}</blockquote>`
+        );
+
+        index++;
+
+        continue;
+      }
+
+
+      /* EMPTY LINE */
+
+      if (!line.trim()) {
+
+        index++;
+
+        continue;
+      }
+
+
+      /* PARAGRAPH */
+
+      const paragraph = [line];
+
+      index++;
+
+      while (
+              index < lines.length &&
+              lines[index].trim() &&
+              !/^(```|#{1,3}\s|^\s*[-*]\s+|^\s*\d+[.)]\s+|^\s*>\s?)/.test(
+                      lines[index]
+              )
+              ) {
+
+        paragraph.push(
+                lines[index]
+        );
+
+        index++;
+      }
+
+
+      output.push(
+              `<p>${inlineMarkdown(
+                      paragraph.join("\n")
+              ).replace(
+                      /\n/g,
+                      "<br>"
+              )}</p>`
+      );
+    }
+
+
+    /* Unclosed code block */
+
+    if (inCodeBlock) {
+
+      output.push(
+              `<pre><code>${esc(
+                      codeLines.join("\n")
+              )}</code></pre>`
+      );
+    }
+
+
+    return output.join("");
+  }
+
+
+  /* =========================
+     RENDER MESSAGES
+     ========================= */
+
+  function renderMessages(messages) {
+
+    if (!messages?.length) {
+
+      list.innerHTML = `
+                <div class="empty">
+                    <div>
+                        <strong>
+                            Start the conversation
+                        </strong>
+
+                        <span>
+                            Ask a question about the selected document.
+                        </span>
+                    </div>
+                </div>
+            `;
+
+      return;
+    }
+
+
+    list.innerHTML =
+            messages.map(message => {
+
+              const user =
+                      message.senderType === "USER";
+
+
+              return `
+                    <div class="msg ${
+                      user ? "user" : "ai"
+              }">
+
+                        ${
+                      user
+                              ? ""
+                              : '<div class="msg-avatar">AI</div>'
+              }
+
+
+                        <div class="msg-bubble">
+
+                            <div class="md">
+
+                                ${
+                      user
+                              ? `
+                                            <p>
+                                                ${esc(
+                                      message.content
+                              ).replace(
+                                      /\n/g,
+                                      "<br>"
+                              )}
+                                            </p>
+                                          `
+                              : renderMarkdown(
+                                      message.content
+                              )
+              }
+
+                            </div>
+
+
+                            <div class="msg-meta">
+
+                                ${
+                      user
+                              ? "You"
+                              : "AskPDF"
+              }
+
+                                ·
+
+                                ${esc(
+                      fmt(
+                              message.sentAt
+                      )
+              )}
+
+                            </div>
+
+                        </div>
+
+
+                        ${
+                      user
+                              ? '<div class="msg-avatar">U</div>'
+                              : ""
+              }
+
+                    </div>
+                `;
+
+            }).join("");
+
+
+    /* Always show latest messages */
+
+    list.scrollTop =
+            list.scrollHeight;
+  }
+
+
+  /* =========================
+     TYPING INDICATOR
+     ========================= */
+
+  function addTyping() {
+
+    const row =
+            document.createElement("div");
+
+    row.className =
+            "msg ai";
+
+    row.id =
+            "typing";
+
+
+    row.innerHTML = `
+            <div class="msg-avatar">
+                AI
+            </div>
+
+            <div class="msg-bubble">
+
+                <div class="typing">
+                    <i></i>
+                    <i></i>
+                    <i></i>
+                </div>
+
+            </div>
+        `;
+
+
+    list.appendChild(row);
+
+    list.scrollTop =
+            list.scrollHeight;
+  }
+
+
+  function removeTyping() {
+
+    document
+            .getElementById("typing")
+            ?.remove();
+  }
+
+
+  /* =========================
+     LOAD CONVERSATION
+     ========================= */
+
+  async function load() {
+
+    try {
+
+      const conversation =
+              await AskPdfAPI.apiRequest(
+                      `/conversations/${encodeURIComponent(
+                              conversationId
+                      )}`
+              );
+
+
+      document
+              .getElementById("title")
+              .textContent =
+              conversation.documentName ||
+              "Conversation";
+
+
+      const messages =
+              await AskPdfAPI.apiRequest(
+                      `/conversations/${encodeURIComponent(
+                              conversationId
+                      )}/messages`
+              );
+
+
+      document
+              .getElementById("meta")
+              .textContent =
+              `${messages?.length || 0} message${
+                      messages?.length === 1
+                              ? ""
+                              : "s"
+              }`;
+
+
+      renderMessages(messages);
+
+    } catch (error) {
+
+      if (error.status === 401) {
+
+        location.href =
+                "index.html";
+
+        return;
+      }
+
+
+      list.innerHTML = `
+                <div class="empty">
+                    <div>
+
+                        <strong>
+                            Could not load conversation
+                        </strong>
+
+                        <span>
+                            ${esc(error.message)}
+                        </span>
+
+                    </div>
+                </div>
+            `;
+    }
+  }
+
+
+  /* =========================
+     TEXTAREA AUTO RESIZE
+     ========================= */
+
+  input.addEventListener(
+          "input",
+          () => {
+
+            input.style.height =
+                    "auto";
+
+            input.style.height =
+                    Math.min(
+                            input.scrollHeight,
+                            150
+                    ) + "px";
+          }
+  );
+
+
+  /* =========================
+     ENTER = SEND
+     SHIFT+ENTER = NEW LINE
+     ========================= */
+
+  input.addEventListener(
+          "keydown",
+          event => {
+
+            if (
+                    event.key === "Enter" &&
+                    !event.shiftKey
+            ) {
+
+              event.preventDefault();
+
+              form.requestSubmit();
+            }
+          }
+  );
+
+
+  /* =========================
+     SEND MESSAGE
+     ========================= */
+
+  form.addEventListener(
+          "submit",
+          async event => {
+
+            event.preventDefault();
+
+
+            const content =
+                    input.value.trim();
+
+
+            if (
+                    !content ||
+                    send.disabled
+            ) {
+              return;
+            }
+
+
+            /* Clear previous error */
+
+            errorBox.classList.remove(
+                    "show"
+            );
+
+            errorBox.textContent =
+                    "";
+
+
+            /* Disable send */
+
+            send.disabled =
+                    true;
+
+            send.textContent =
+                    "...";
+
+
+            /* Clear input */
+
+            input.value =
+                    "";
+
+            input.style.height =
+                    "auto";
+
+
+            /* Remove empty state */
+
+            const emptyState =
+                    list.querySelector(
+                            ".empty"
+                    );
+
+            if (emptyState) {
+              emptyState.remove();
+            }
+
+
+            /* Optimistic user message */
+
+            const temp =
+                    document.createElement(
+                            "div"
+                    );
+
+            temp.className =
+                    "msg user";
+
+
+            temp.innerHTML = `
+                <div class="msg-bubble">
+
+                    <div class="md">
+                        <p>
+                            ${esc(
+                    content
+            ).replace(
+                    /\n/g,
+                    "<br>"
+            )}
+                        </p>
+                    </div>
+
+                    <div class="msg-meta">
+                        You · just now
+                    </div>
+
+                </div>
+
+                <div class="msg-avatar">
+                    U
+                </div>
+            `;
+
+
+            list.appendChild(temp);
+
+            list.scrollTop =
+                    list.scrollHeight;
+
+
+            /* AI typing indicator */
+
+            addTyping();
+
+
+            try {
+
+              /*
+               * Backend waits for RAG and
+               * persists both messages.
+               */
+
+              await AskPdfAPI.apiRequest(
+                      `/conversations/${encodeURIComponent(
+                              conversationId
+                      )}/messages`,
+                      {
+                        method: "POST",
+
+                        headers: {
+                          "Content-Type":
+                                  "application/json"
+                        },
+
+                        body: JSON.stringify({
+                          content
+                        })
+                      }
+              );
+
+
+              /* Reload messages */
+
+              const messages =
+                      await AskPdfAPI.apiRequest(
+                              `/conversations/${encodeURIComponent(
+                                      conversationId
+                              )}/messages`
+                      );
+
+
+              removeTyping();
+
+              renderMessages(
+                      messages
+              );
+
+
+              document
+                      .getElementById("meta")
+                      .textContent =
+                      `${messages.length} message${
+                              messages.length === 1
+                                      ? ""
+                                      : "s"
+                      }`;
+
+
+            } catch (error) {
+
+              removeTyping();
+
+
+              errorBox.textContent =
+                      error.message ||
+                      "Something went wrong.";
+
+
+              errorBox.classList.add(
+                      "show"
+              );
+
+            } finally {
+
+              send.disabled =
+                      false;
+
+              send.textContent =
+                      "SEND";
+
+              input.focus();
+            }
+          }
+  );
+
+
+  /* =========================
+     START
+     ========================= */
+
+  load();
+
+</script>
+
+</body>
+</html>

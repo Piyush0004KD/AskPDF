@@ -4,6 +4,8 @@ import com.askPdf.backend.dto.AuthenticationRequest;
 import com.askPdf.backend.dto.AuthenticationResponse;
 import com.askPdf.backend.dto.RegisterRequest;
 import com.askPdf.backend.entity.User;
+import com.askPdf.backend.exception.BadRequestException;
+import com.askPdf.backend.exception.InvalidCredentialsException;
 import com.askPdf.backend.jwt.JwtService;
 import com.askPdf.backend.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +24,7 @@ public class AuthenticationService {
     public AuthenticationResponse register(RegisterRequest request){
 
         if(userRepository.findByEmail(request.getEmail()).isPresent()){
-            throw new RuntimeException("Email already Registered");
+            throw new BadRequestException("Email already Registered");
         }
 
         User newUser = User.builder()
@@ -39,10 +41,10 @@ public class AuthenticationService {
 
     public AuthenticationResponse login(AuthenticationRequest request){
         User user = userRepository.findByEmail(request.getEmail())
-                .orElseThrow(() -> new RuntimeException("No User Exist"));
+                .orElseThrow(() -> new InvalidCredentialsException("No User Exist"));
 
         if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            throw new RuntimeException("Invalid Password");
+            throw new InvalidCredentialsException("Invalid Password");
         }
 
 

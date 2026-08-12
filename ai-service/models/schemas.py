@@ -10,6 +10,7 @@ class IngestResponse(BaseModel):
 class QueryRequest(BaseModel):
     question:str
     username:str
+    document_id:str
 
 class QueryResponse(BaseModel):
     question:str

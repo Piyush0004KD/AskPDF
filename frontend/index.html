@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>AskPDF — Login</title><link rel="stylesheet" href="styles.css">
+</head>
+<body class="auth-page">
+<div class="app-bg"><div class="planet"></div><div class="shooting s1"></div><div class="shooting s2"></div><div class="shooting s3"></div><div class="mountains"></div><div class="mountains two"></div></div>
+<main class="auth-layout">
+  <section class="auth-art">
+    <div class="brand"><span class="brand-icon"><svg viewBox="0 0 24 24"><path d="M6 4h8l4 4v12H6z"/><path d="M14 4v5h5"/><path d="M9 13h6M9 17h6"/></svg></span>AskPDF</div>
+    <div class="auth-moon"></div>
+    <h1>Ask questions.<br>Get answers.</h1>
+    <p>Upload your documents and chat with the information inside them.</p>
+  </section>
+  <section class="auth-card">
+    <h2 class="auth-title" id="authTitle">USER LOGIN</h2>
+    <div class="auth-tabs">
+      <button class="auth-tab active" data-mode="login" type="button">LOGIN</button>
+      <button class="auth-tab" data-mode="register" type="button">REGISTER</button>
+    </div>
+
+    <form id="loginForm" class="auth-form">
+      <div class="field"><input id="loginEmail" type="email" placeholder="Email" autocomplete="email" required></div>
+      <div class="field">
+        <input id="loginPassword" type="password" placeholder="Password" autocomplete="current-password" required>
+        <span class="field-icon"><button type="button" data-toggle="loginPassword">Show</button></span>
+      </div>
+      <div class="form-error" id="loginError"></div>
+      <button class="primary auth-submit" id="loginBtn" type="submit">LOGIN</button>
+      <div class="switch">Don't have an account? <button class="link-btn" data-switch="register" type="button">Create Account</button></div>
+    </form>
+
+    <form id="registerForm" class="auth-form hidden">
+      <div class="field"><input id="registerEmail" type="email" placeholder="Email" autocomplete="email" required></div>
+      <div class="field">
+        <input id="registerPassword" type="password" placeholder="Password" autocomplete="new-password" required>
+        <span class="field-icon"><button type="button" data-toggle="registerPassword">Show</button></span>
+      </div>
+      <div class="field">
+        <input id="registerConfirm" type="password" placeholder="Confirm Password" autocomplete="new-password" required>
+        <span class="field-icon"><button type="button" data-toggle="registerConfirm">Show</button></span>
+      </div>
+      <div class="form-error" id="registerError"></div>
+      <button class="primary auth-submit" id="registerBtn" type="submit">REGISTER</button>
+      <div class="switch">Already have an account? <button class="link-btn" data-switch="login" type="button">Login</button></div>
+    </form>
+  </section>
+</main>
+<script src="config.js"></script><script src="api.js"></script>
+<script>
+if (AskPdfAPI.getToken()) window.location.href="dashboard.html";
+const title=document.getElementById("authTitle"), tabs=document.querySelectorAll(".auth-tab");
+const loginForm=document.getElementById("loginForm"), registerForm=document.getElementById("registerForm");
+function showMode(mode){
+  const login=mode==="login";
+  title.textContent=login?"USER LOGIN":"USER REGISTER";
+  document.title=login?"AskPDF — Login":"AskPDF — Register";
+  tabs.forEach(t=>t.classList.toggle("active",t.dataset.mode===mode));
+  loginForm.classList.toggle("hidden",!login); registerForm.classList.toggle("hidden",login);
+}
+tabs.forEach(t=>t.addEventListener("click",()=>showMode(t.dataset.mode)));
+document.querySelectorAll("[data-switch]").forEach(b=>b.addEventListener("click",()=>showMode(b.dataset.switch)));
+document.querySelectorAll("[data-toggle]").forEach(b=>b.addEventListener("click",()=>{
+  const input=document.getElementById(b.dataset.toggle), show=input.type==="password"; input.type=show?"text":"password"; b.textContent=show?"Hide":"Show";
+}));
+function setBusy(btn,busy,label){btn.disabled=busy;btn.textContent=busy?"PLEASE WAIT...":label}
+loginForm.addEventListener("submit",async e=>{
+  e.preventDefault(); const err=document.getElementById("loginError");err.textContent="";
+  const btn=document.getElementById("loginBtn");setBusy(btn,true,"LOGIN");
+  try{
+    const data=await AskPdfAPI.apiRequest("/auth/login",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:document.getElementById("loginEmail").value.trim(),password:document.getElementById("loginPassword").value})});
+    AskPdfAPI.setToken(data.token);window.location.href="dashboard.html";
+  }catch(error){err.textContent=error.message}finally{setBusy(btn,false,"LOGIN")}
+});
+registerForm.addEventListener("submit",async e=>{
+  e.preventDefault();const err=document.getElementById("registerError");err.textContent="";
+  const password=document.getElementById("registerPassword").value,confirm=document.getElementById("registerConfirm").value;
+  if(password!==confirm){err.textContent="Passwords do not match.";return}
+  const btn=document.getElementById("registerBtn");setBusy(btn,true,"REGISTER");
+  try{
+    const data=await AskPdfAPI.apiRequest("/auth/register",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email:document.getElementById("registerEmail").value.trim(),password})});
+    AskPdfAPI.setToken(data.token);window.location.href="dashboard.html";
+  }catch(error){err.textContent=error.message}finally{setBusy(btn,false,"REGISTER")}
+});
+</script>
+</body></html>

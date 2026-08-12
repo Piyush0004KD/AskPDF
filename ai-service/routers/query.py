@@ -8,7 +8,7 @@ router = APIRouter()
 @router.post("/ask", response_model=QueryResponse)
 async def ask_question(request: QueryRequest):
     try:
-        answer = ask(request.question, request.username)
+        answer = ask(request.question,request.username,request.document_id)
         return QueryResponse(
             question=request.question,
             answer=answer,

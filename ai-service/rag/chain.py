@@ -24,9 +24,9 @@ def ingestion(file_bytes:bytes,filename:str,document_id:str,username:str) :
 
     return len(chunks)
 
-def ask(question:str , username:str) -> str:
+def ask(question:str , username:str , document_id:str) -> str:
 
-    chunks = retrieve(question,username)
+    chunks = retrieve(question,username,document_id)
     if not chunks:
         return "I don't have that information in my documents."
 
@@ -38,7 +38,7 @@ def ask(question:str , username:str) -> str:
     )
 
     if not response.text:
-       return "We dont have answer"
+       return "We don't have an answer"
 
     return response.text
 

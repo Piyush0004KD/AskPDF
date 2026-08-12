@@ -6,6 +6,8 @@ import com.askPdf.backend.entity.Conversation;
 import com.askPdf.backend.entity.Message;
 import com.askPdf.backend.entity.User;
 import com.askPdf.backend.entity.types.SenderType;
+import com.askPdf.backend.exception.BadRequestException;
+import com.askPdf.backend.exception.ResourceNotFoundException;
 import com.askPdf.backend.mapper.MessageMapper;
 import com.askPdf.backend.rag_services.RagService;
 import com.askPdf.backend.repository.ConversationRepository;
@@ -14,7 +16,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -30,7 +31,7 @@ public class MessageService {
     public MessageResponse sendMessage(String conversationId, User user, String content){
 
         Conversation conversation=conversationRepository.findByIdAndUser(conversationId,user)
-                .orElseThrow(()-> new RuntimeException("Create a Conversation first"));
+                .orElseThrow(()-> new ResourceNotFoundException("Conversation not found"));
 
         Message userMessage = Message.builder()
                 .content(content)
@@ -48,14 +49,16 @@ public class MessageService {
                 .senderType(SenderType.AI)
                 .build();
         messageRepository.save(aiMessage);
+        conversation.setLastMessageAt(LocalDateTime.now());
+        conversationRepository.save(conversation);
 
-        return messageMapper.toDto(userMessage);
+        return messageMapper.toDto(aiMessage);
     }
 
     public List<MessageResponse> getMessages(String conversationId,User user){
 
         Conversation conversation = conversationRepository.findByIdAndUser(conversationId,user)
-                .orElseThrow(()->new RuntimeException("Create a Conversation first"));
+                .orElseThrow(()->new ResourceNotFoundException("Conversation not found"));
 
         return messageRepository.findByConversation(conversation)
                 .stream()
@@ -67,10 +70,10 @@ public class MessageService {
 
 
         Message message = messageRepository.findById(messageId)
-                .orElseThrow(() -> new RuntimeException("Message not found"));
+                .orElseThrow(() -> new ResourceNotFoundException("Message not found"));
 
         if (!message.getConversation().getUser().getId().equals(user.getId())) {
-            throw new RuntimeException("You can't delete this message");
+            throw new BadRequestException("You can't delete this message");
         }
         messageRepository.delete(message);
     }
