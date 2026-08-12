@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>AskPDF — Dashboard</title><link rel="stylesheet" href="styles.css"></head>
+<body>
+<div class="app-bg"><div class="planet"></div><div class="shooting s1"></div><div class="shooting s2"></div><div class="shooting s3"></div><div class="mountains"></div><div class="mountains two"></div></div>
+<main class="shell">
+  <header class="topbar">
+    <div class="profile-group">
+      <div class="profile-menu"><span class="avatar"><svg viewBox="0 0 24 24"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="7" r="4"/></svg></span><span id="profileEmail">User</span></div>
+      <button class="icon-btn" id="logoutBtn" type="button">Logout</button>
+    </div>
+  </header>
+
+  <section class="grid2">
+    <section class="panel upload-panel">
+      <div class="panel-head">
+        <h1 class="panel-title">Upload Document</h1>
+        <p class="panel-sub">Add a PDF, DOCX, or TXT and start a conversation.</p>
+      </div>
+      <div class="upload-zone" id="uploadZone">
+        <div class="upload-inner">
+          <div class="upload-icon"><svg viewBox="0 0 24 24"><path d="M7 18h10a4 4 0 0 0 .6-7.96A6 6 0 0 0 6.2 9.4 4.5 4.5 0 0 0 7 18Z"/><path d="M12 14V7m0 0L9 10m3-3 3 3"/></svg></div>
+          <div class="upload-text">Drag &amp; drop your document here<br>or choose a file</div>
+          <button class="primary choose-btn" id="chooseBtn" type="button">Choose Document</button>
+          <div class="upload-types">PDF · DOCX · TXT · Max 10 MB</div>
+          <div class="status" id="uploadStatus"></div>
+          <div class="progress-wrap" id="progressWrap"><div class="progress-bar"><div class="progress-fill"></div></div></div>
+        </div>
+        <input id="fileInput" type="file" accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden>
+      </div>
+    </section>
+
+    <section class="panel conv-panel">
+      <div class="panel-head">
+        <h2 class="panel-title">List Of Conversations</h2>
+        <p class="panel-sub">Open a document conversation and continue asking questions.</p>
+      </div>
+      <div class="conv-list" id="conversationList"><div class="empty"><div><strong>Loading conversations...</strong><span>Please wait.</span></div></div></div>
+    </section>
+  </section>
+
+  <footer class="footer">© 2026 AskPDF. All rights reserved.</footer>
+</main>
+<script src="config.js"></script><script src="api.js"></script>
+<script>
+AskPdfAPI.requireAuth();
+document.getElementById("profileEmail").textContent=AskPdfAPI.getCurrentEmail()||"User";
+document.getElementById("logoutBtn").addEventListener("click",AskPdfAPI.logout);
+
+const fileInput=document.getElementById("fileInput"),chooseBtn=document.getElementById("chooseBtn"),zone=document.getElementById("uploadZone"),statusEl=document.getElementById("uploadStatus"),progress=document.getElementById("progressWrap"),list=document.getElementById("conversationList");
+const allowedExt=[".pdf",".docx",".txt"],MAX_SIZE=10*1024*1024;
+
+function setStatus(msg,type=""){statusEl.textContent=msg;statusEl.className=`status ${type}`.trim()}
+function setUploading(busy){chooseBtn.disabled=busy;progress.classList.toggle("show",busy)}
+chooseBtn.addEventListener("click",e=>{e.stopPropagation();fileInput.click()});
+zone.addEventListener("click",e=>{if(!e.target.closest("button"))fileInput.click()});
+["dragenter","dragover"].forEach(t=>zone.addEventListener(t,e=>{e.preventDefault();zone.classList.add("dragging")}));
+["dragleave","drop"].forEach(t=>zone.addEventListener(t,e=>{e.preventDefault();zone.classList.remove("dragging")}));
+zone.addEventListener("drop",e=>{const f=e.dataTransfer.files?.[0];if(f)uploadFile(f)});
+fileInput.addEventListener("change",()=>{const f=fileInput.files?.[0];if(f)uploadFile(f)});
+
+function validFile(file){
+  const lower=file.name.toLowerCase(),ext=allowedExt.find(x=>lower.endsWith(x));
+  if(!ext)return "Only PDF, DOCX, and TXT files are supported.";
+  if(file.size>MAX_SIZE)return "File size cannot exceed 10 MB.";
+  if(file.size===0)return "File cannot be empty.";
+  return "";
+}
+async function uploadFile(file){
+  const validation=validFile(file);if(validation){setStatus(validation,"error");return}
+  setUploading(true);setStatus(`Uploading ${file.name}...`);
+  try{
+    const form=new FormData();form.append("file",file);
+    const doc=await AskPdfAPI.apiRequest("/documents/uploadDocument",{method:"POST",body:form});
+    if(doc.status==="ERROR"){setStatus("Document processing failed.","error");await loadConversations();return}
+    if(doc.status==="PROCESSING"){setStatus("Document is still processing. Refresh the dashboard in a moment.","warn");await loadConversations();return}
+    setStatus("Document processed. Opening conversation...","success");
+    const conversation=await AskPdfAPI.apiRequest("/conversations",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({documentId:doc.id})});
+    window.location.href=`chat.html?conversationId=${encodeURIComponent(conversation.id)}`;
+  }catch(error){
+    if(error.status===401){window.location.href="index.html";return}
+    setStatus(error.message,"error");
+  }finally{setUploading(false);fileInput.value=""}
+}
+
+function esc(v){const d=document.createElement("div");d.textContent=v??"";return d.innerHTML}
+function fmt(v){
+  if(!v)return "";
+  const d=new Date(v);if(Number.isNaN(d.getTime()))return "";
+  const now=new Date();
+  if(d.toDateString()===now.toDateString())return d.toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
+  const y=new Date(now);y.setDate(now.getDate()-1);
+  if(d.toDateString()===y.toDateString())return "Yesterday";
+  return d.toLocaleDateString([],{day:"2-digit",month:"short"});
+}
+function statusFor(item){
+  // ConversationResponse does not currently expose document status.
+  return "";
+}
+async function loadConversations(){
+  try{
+    const items=await AskPdfAPI.apiRequest("/conversations");
+    if(!items?.length){list.innerHTML='<div class="empty"><div><strong>No conversations yet</strong><span>Upload a document to start your first conversation.</span></div></div>';return}
+    list.innerHTML=items.map(item=>`
+      <button class="conv-row" type="button" data-id="${esc(item.id)}">
+        <span class="conv-icon"><svg viewBox="0 0 24 24"><path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5 8.8 8.8 0 0 1-3.5-.72L4 20l1.75-3.62A7.4 7.4 0 0 1 4.5 11.5 7.5 7.5 0 0 1 12 4a7.5 7.5 0 0 1 8 7.5Z"/></svg></span>
+        <span class="conv-info"><span class="conv-name">${esc(item.documentName||"Untitled document")}</span><span class="conv-meta">${item.messageCount||0} message${item.messageCount===1?"":"s"}</span></span>
+        <span class="conv-side"><span class="conv-time">${esc(fmt(item.lastMessageAt||item.createdAt))}</span></span>
+      </button>
+    `).join("");
+    list.querySelectorAll(".conv-row").forEach(b=>b.addEventListener("click",()=>window.location.href=`chat.html?conversationId=${encodeURIComponent(b.dataset.id)}`));
+  }catch(error){
+    if(error.status===401){window.location.href="index.html";return}
+    list.innerHTML=`<div class="empty"><div><strong>Could not load conversations</strong><span>${esc(error.message)}</span></div></div>`
+  }
+}
+loadConversations();
+</script>
+</body></html>

@@ -2,24 +2,19 @@ package com.askPdf.backend.controller;
 
 import com.askPdf.backend.dto.ConversationRequest;
 import com.askPdf.backend.dto.ConversationResponse;
-import com.askPdf.backend.entity.Conversation;
 import com.askPdf.backend.entity.User;
-import com.askPdf.backend.repository.ConversationRepository;
-import com.askPdf.backend.repository.DocumentRepository;
 import com.askPdf.backend.repository.UserRepository;
 import com.askPdf.backend.services.ConversationService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.ArrayList;
 import java.util.List;
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/conversation")
+@RequestMapping("/conversations")
 public class ConversationController {
 
     private final ConversationService conversationService;
@@ -32,7 +27,7 @@ public class ConversationController {
     }
 
     @PostMapping
-    public ResponseEntity<ConversationResponse> newConversation(@RequestBody ConversationRequest request){
+    public ResponseEntity<ConversationResponse> newConversation(@Valid @RequestBody ConversationRequest request){
         User user = getCurrentUser();
         ConversationResponse response = conversationService.createConversation(user , request.getDocumentId());
         return ResponseEntity.ok(response);

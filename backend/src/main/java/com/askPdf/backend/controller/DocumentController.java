@@ -4,6 +4,7 @@ import com.askPdf.backend.entity.Document;
 import com.askPdf.backend.entity.User;
 import com.askPdf.backend.repository.UserRepository;
 import com.askPdf.backend.services.DocumentService;
+import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -28,6 +29,10 @@ public class DocumentController {
 
     @PostMapping("/uploadDocument")
     public ResponseEntity<Document> saveDocument(@RequestParam("file") MultipartFile file){
+
+        if(file.isEmpty())
+            throw new RuntimeException("File cannot be empty");
+
         User user = getCurrentUser();
         return ResponseEntity.ok(documentService.saveDocument(user,file));
     }
@@ -47,7 +52,7 @@ public class DocumentController {
     }
 
     @DeleteMapping("/{documentId}")
-    public ResponseEntity<?> deleteDocument(@PathVariable String documentId){
+    public ResponseEntity<?> deleteDocument(@PathVariable @NotBlank String documentId){
         User user = getCurrentUser();
         documentService.deleteDocument(documentId,user);
         return ResponseEntity.ok("Document deleted");

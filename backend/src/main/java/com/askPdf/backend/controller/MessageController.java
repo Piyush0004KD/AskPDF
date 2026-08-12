@@ -5,6 +5,7 @@ import com.askPdf.backend.dto.MessageResponse;
 import com.askPdf.backend.entity.User;
 import com.askPdf.backend.repository.UserRepository;
 import com.askPdf.backend.services.MessageService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -27,7 +28,7 @@ public class MessageController {
     }
 
     @PostMapping
-    public ResponseEntity<MessageResponse> sendMessage(@PathVariable String conversationId, @RequestBody MessageRequest request){
+    public ResponseEntity<MessageResponse> sendMessage(@PathVariable String conversationId, @Valid @RequestBody MessageRequest request){
         User user = getCurrentUser();
         MessageResponse response=messageService.sendMessage(conversationId,user, request.getContent());
 
